@@ -22,6 +22,14 @@ test('portfolio form offers both Google Drive and local video fields', function 
         ->assertSee('Portfolio Video');
 });
 
+test('portfolio table contains every video field submitted by the form', function (): void {
+    expect(Schema::hasColumns('portfolios', [
+        'youtube_video_url',
+        'gdrive_video_url',
+        'video_file',
+    ]))->toBeTrue();
+});
+
 test('youtube video URLs are parsed into autoplaying embed URLs', function (string $url): void {
     $portfolio = new Portfolio(['youtube_video_url' => $url]);
 
