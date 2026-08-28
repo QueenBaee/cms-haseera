@@ -34,4 +34,44 @@ class SiteSetting extends Model
             'site_name' => 'Haseera',
         ]);
     }
+
+    public function getOgImageUrl(bool $allowBackgroundFallback = true, ?string $specificImage = null): ?string
+    {
+        if (filled($specificImage)) {
+            return asset('storage/'.$specificImage);
+        }
+
+        if (filled($this->og_image)) {
+            return asset('storage/'.$this->og_image);
+        }
+
+        if (filled($this->logo_dark)) {
+            return asset('storage/'.$this->logo_dark);
+        }
+
+        if (filled($this->logo)) {
+            return asset('storage/'.$this->logo);
+        }
+
+        if ($allowBackgroundFallback && filled($this->background_image)) {
+            return asset('storage/'.$this->background_image);
+        }
+
+        $portfolio = Portfolio::query()
+            ->where('is_active', true)
+            ->where(function ($query) {
+                $query->whereNotNull('cover_image')->orWhereNotNull('thumbnail');
+            })
+            ->inRandomOrder()
+            ->first();
+
+        if ($portfolio) {
+            $image = $portfolio->cover_image ?: $portfolio->thumbnail;
+            if (filled($image)) {
+                return asset('storage/'.$image);
+            }
+        }
+
+        return null;
+    }
 }

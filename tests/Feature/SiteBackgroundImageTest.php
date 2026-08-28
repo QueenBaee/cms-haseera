@@ -73,3 +73,24 @@ test('public pages keep the fallback background without an overlay', function (s
         ->assertSee('bg-[#111111] text-white antialiased', false)
         ->assertDontSee('absolute inset-0 bg-black/50 pointer-events-none', false);
 })->with(['/', '/portfolio', '/kontak']);
+
+test('saving settings with existing background image does not fail tampering validation', function (): void {
+    config()->set('haseera.admin_google_emails', 'admin@example.com');
+    $this->actingAs(User::factory()->create(['email' => 'admin@example.com']));
+
+    SiteSetting::instance()->update([
+        'site_name' => 'Haseera',
+        'background_image' => 'settings/backgrounds/01M0AB1AQR3A3J6SSMFWGAZDEQ.png',
+        'seo_title' => 'Initial SEO Title',
+    ]);
+
+    Livewire::test(ManageSiteSettings::class)
+        ->fillForm([
+            'seo_title' => 'Updated SEO Title',
+            'seo_description' => 'Updated SEO Description',
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(SiteSetting::instance()->fresh()->seo_title)->toBe('Updated SEO Title');
+});

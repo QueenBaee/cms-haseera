@@ -8,6 +8,21 @@
     <meta name="description" content="Seluruh proyek dan karya {{ $settings->site_name }}.">
     <link rel="canonical" href="{{ url('/portfolio') }}">
 
+    {{-- Open Graph --}}
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ url('/portfolio') }}">
+    <meta property="og:title" content="Portfolio — {{ $settings->site_name }}">
+    <meta property="og:description" content="Seluruh proyek dan karya {{ $settings->site_name }}.">
+    @if($ogImageUrl = $settings->getOgImageUrl(false))
+    <meta property="og:image" content="{{ $ogImageUrl }}">
+    <meta name="twitter:image" content="{{ $ogImageUrl }}">
+    @endif
+
+    {{-- Twitter Card --}}
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Portfolio — {{ $settings->site_name }}">
+    <meta name="twitter:description" content="Seluruh proyek dan karya {{ $settings->site_name }}.">
+
     @if($settings->favicon)
     <link rel="icon" href="{{ asset('storage/' . $settings->favicon) }}">
     @endif

@@ -6,6 +6,22 @@
     <title>Kontak — {{ $settings->site_name }}</title>
     <meta name="description" content="Hubungi tim {{ $settings->site_name }}. Ceritakan kebutuhan proyek Anda.">
     <link rel="canonical" href="{{ url('/kontak') }}">
+
+    {{-- Open Graph --}}
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ url('/kontak') }}">
+    <meta property="og:title" content="Kontak — {{ $settings->site_name }}">
+    <meta property="og:description" content="Hubungi tim {{ $settings->site_name }}. Ceritakan kebutuhan proyek Anda.">
+    @if($ogImageUrl = $settings->getOgImageUrl(false))
+    <meta property="og:image" content="{{ $ogImageUrl }}">
+    <meta name="twitter:image" content="{{ $ogImageUrl }}">
+    @endif
+
+    {{-- Twitter Card --}}
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Kontak — {{ $settings->site_name }}">
+    <meta name="twitter:description" content="Hubungi tim {{ $settings->site_name }}. Ceritakan kebutuhan proyek Anda.">
+
     @if($settings->favicon)
     <link rel="icon" href="{{ asset('storage/' . $settings->favicon) }}">
     @endif

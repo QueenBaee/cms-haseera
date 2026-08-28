@@ -53,6 +53,7 @@ class ManageSiteSettings extends Page implements HasForms
     public function form(Schema $schema): Schema
     {
         return $schema
+            ->record($this->getRecord())
             ->components([
                 Form::make([
                     Tabs::make('Settings')->tabs([
@@ -76,7 +77,7 @@ class ManageSiteSettings extends Page implements HasForms
                                 ->visibility('public')
                                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                                 ->maxSize(51200)
-                                ->preventFilePathTampering()
+                                ->preventFilePathTampering(allowFilePathUsing: fn (?string $file): bool => filled($file) && (str_starts_with($file, 'settings/backgrounds/') || $file === SiteSetting::instance()->background_image))
                                 ->columnSpanFull(),
                         ])->columns(2),
 
@@ -101,7 +102,13 @@ class ManageSiteSettings extends Page implements HasForms
                             TextInput::make('seo_title')->label('SEO Title'),
                             Textarea::make('seo_description')->label('SEO Description')->rows(3),
                             TextInput::make('seo_keywords')->label('Keywords'),
-                            FileUpload::make('og_image')->label('OG Image')->image()->directory('site')->disk('public')->columnSpanFull(),
+                            FileUpload::make('og_image')
+                                ->label('OG Image')
+                                ->image()
+                                ->directory('site')
+                                ->disk('public')
+                                ->helperText('Opsional. Jika tidak diunggah, sistem otomatis menggunakan gambar latar, logo, atau foto portofolio sebagai thumbnail preview.')
+                                ->columnSpanFull(),
                         ])->columns(2),
 
                         Tab::make('Footer')->schema([

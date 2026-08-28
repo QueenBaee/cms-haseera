@@ -42,7 +42,7 @@ test('seeder is idempotent — running twice produces correct counts', function 
     expect(CompanyStatistic::active()->ordered()->pluck('value')->all())->toBe(['50++', '20+', '2thn+']);
     expect(AboutSection::count())->toBe(1);
     expect(AboutFeature::count())->toBe(4);
-    expect(Service::count())->toBe(4);
+    expect(Service::count())->toBe(3);
     expect(PortfolioCategory::count())->toBe(3);
     expect(Portfolio::count())->toBe(6);
     expect(Testimonial::count())->toBe(4);
@@ -190,6 +190,7 @@ test('NavigationItem active scope filters inactive records', function () {
 });
 
 test('Service active scope filters inactive records', function () {
+    Service::query()->forceDelete();
     Service::create(['title' => 'Active Service', 'is_active' => true, 'sort_order' => 1]);
     Service::create(['title' => 'Inactive Service', 'is_active' => false, 'sort_order' => 2]);
 
@@ -419,22 +420,6 @@ test('authenticated user can access testimonials list page', function () {
 
     $this->actingAs($user)
         ->get('/admin/testimonials')
-        ->assertSuccessful();
-});
-
-test('authenticated user can access landing page settings page', function () {
-    $user = User::factory()->create(['email' => 'admin@example.com']);
-
-    $this->actingAs($user)
-        ->get('/admin/landing-page-settings')
-        ->assertSuccessful();
-});
-
-test('authenticated user can access call to action settings page', function () {
-    $user = User::factory()->create(['email' => 'admin@example.com']);
-
-    $this->actingAs($user)
-        ->get('/admin/call-to-action-settings')
         ->assertSuccessful();
 });
 

@@ -17,8 +17,9 @@
     <meta property="og:url" content="{{ url('/') }}">
     <meta property="og:title" content="{{ $settings->seo_title ?: $settings->site_name }}">
     <meta property="og:description" content="{{ $settings->seo_description ?: $settings->site_tagline }}">
-    @if($settings->og_image)
-    <meta property="og:image" content="{{ asset('storage/' . $settings->og_image) }}">
+    @if($ogImageUrl = $settings->getOgImageUrl())
+    <meta property="og:image" content="{{ $ogImageUrl }}">
+    <meta name="twitter:image" content="{{ $ogImageUrl }}">
     @endif
 
     {{-- Twitter Card --}}
