@@ -99,9 +99,9 @@ class ManageSiteSettings extends Page implements HasForms
                         ])->columns(2),
 
                         Tab::make('SEO')->schema([
-                            TextInput::make('seo_title')->label('SEO Title'),
+                            TextInput::make('seo_title')->label('SEO Title')->columnSpanFull(),
                             Textarea::make('seo_description')->label('SEO Description')->rows(3),
-                            TextInput::make('seo_keywords')->label('Keywords'),
+                            Textarea::make('seo_keywords')->label('Keywords')->rows(3)->helperText('Pisahkan setiap kata kunci dengan tanda koma (contoh: jasa video, animasi event, motion graphic).'),
                             FileUpload::make('og_image')
                                 ->label('OG Image')
                                 ->image()

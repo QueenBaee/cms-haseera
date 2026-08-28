@@ -11,14 +11,18 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('portfolios', function (Blueprint $table): void {
-            $table->string('youtube_video_url')->nullable()->after('gdrive_video_url');
+            if (! Schema::hasColumn('portfolios', 'youtube_video_url')) {
+                $table->string('youtube_video_url')->nullable()->after('gdrive_video_url');
+            }
         });
     }
 
     public function down(): void
     {
         Schema::table('portfolios', function (Blueprint $table): void {
-            $table->dropColumn('youtube_video_url');
+            if (Schema::hasColumn('portfolios', 'youtube_video_url')) {
+                $table->dropColumn('youtube_video_url');
+            }
         });
     }
 };

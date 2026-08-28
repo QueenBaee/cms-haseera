@@ -88,9 +88,11 @@ test('saving settings with existing background image does not fail tampering val
         ->fillForm([
             'seo_title' => 'Updated SEO Title',
             'seo_description' => 'Updated SEO Description',
+            'seo_keywords' => str_repeat('jasa video bumper event, animasi event, motion graphic, ', 20),
         ])
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect(SiteSetting::instance()->fresh()->seo_title)->toBe('Updated SEO Title');
+    expect(SiteSetting::instance()->fresh()->seo_title)->toBe('Updated SEO Title')
+        ->and(strlen(SiteSetting::instance()->fresh()->seo_keywords))->toBeGreaterThan(500);
 });
