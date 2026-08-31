@@ -40,4 +40,3 @@ test('admin can create a new portfolio successfully', function (): void {
     expect(Portfolio::where('title', 'Project Video Bumper 2026')->exists())->toBeTrue()
         ->and(Portfolio::where('title', 'Project Video Bumper 2026')->first()->slug)->toBe('project-video-bumper-2026');
 });
-
