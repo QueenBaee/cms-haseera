@@ -71,7 +71,8 @@ class PortfolioForm
                 ->directory('portfolio-videos')
                 ->visibility('public')
                 ->acceptedFileTypes(['video/mp4', 'video/webm'])
-                ->maxSize(20480),
+                ->maxSize(512000)
+                ->helperText('Maksimal ukuran file: 500 MB. Format: MP4 atau WebM.'),
             TextInput::make('project_url')
                 ->label('URL Proyek')
                 ->rules([new InternalOrExternalUrl]),

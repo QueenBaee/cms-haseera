@@ -15,7 +15,7 @@ test('background image uploads allow up to 50 MB at both upload validation layer
     $this->actingAs(User::factory()->create(['email' => 'admin@example.com']));
 
     expect(config('livewire.temporary_file_upload.rules'))
-        ->toBe(['required', 'file', 'max:51200']);
+        ->toBe(['required', 'file', 'max:512000']);
 
     Livewire::test(ManageSiteSettings::class)
         ->assertSchemaComponentExists(
