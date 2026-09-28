@@ -28,17 +28,15 @@ class HomeController extends Controller
 
         $services = Service::active()->ordered()->get();
 
-        // Featured projects untuk slider (semua is_featured = true)
+        // Portofolio aktif untuk slider carousel (utamakan is_featured, urut berdasarkan sort_order)
         $featuredPortfolios = Portfolio::where('is_active', true)
-            ->where('is_featured', true)
+            ->orderByDesc('is_featured')
             ->orderBy('sort_order')
             ->with('category')
             ->get();
 
-        // Non-featured projects untuk Z-pattern list (max 4 di homepage)
-        $otherQuery = Portfolio::where('is_active', true)->where('is_featured', false);
-        $portfolios = $otherQuery->orderBy('sort_order')->with('category')->take(4)->get();
-        $hasMorePortfolios = true;
+        $portfolios = collect();
+        $hasMorePortfolios = Portfolio::where('is_active', true)->count() > 0;
 
         $testimonials = Testimonial::active()->ordered()->get();
 
