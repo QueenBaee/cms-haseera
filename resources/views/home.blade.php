@@ -30,6 +30,8 @@
     {{-- Favicon --}}
     @if($settings->favicon)
     <link rel="icon" href="{{ asset('storage/' . $settings->favicon) }}">
+    @elseif($settings->logo)
+    <link rel="icon" href="{{ asset('storage/' . $settings->logo) }}">
     @endif
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
