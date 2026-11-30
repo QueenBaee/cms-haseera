@@ -107,6 +107,11 @@ test('site settings form exposes hero background video upload and URL fields', f
             checkComponentUsing: fn (FileUpload $component): bool => $component->getMaxSize() === 512000
                 && $component->shouldPreventFilePathTampering(),
         )
+        ->assertSchemaComponentExists(
+            'background_video_mobile',
+            checkComponentUsing: fn (FileUpload $component): bool => $component->getMaxSize() === 512000
+                && $component->shouldPreventFilePathTampering(),
+        )
         ->assertSchemaComponentExists('background_youtube_url')
         ->assertSchemaComponentExists('background_gdrive_url');
 });
@@ -159,10 +164,50 @@ test('hero background local video renders with poster fallback when url embeds a
     $this->get('/')
         ->assertSuccessful()
         ->assertSee('<video autoplay muted loop playsinline', false)
-        ->assertSee(Storage::disk('public')->url('settings/backgrounds/videos/hero.webm'), false)
+        ->assertSee('preload="auto"', false)
+        ->assertSee('aria-hidden="true"', false)
+        ->assertSee('data-hero-video', false)
+        ->assertSee('data-desktop-src="'.Storage::disk('public')->url('settings/backgrounds/videos/hero.webm').'"', false)
+        ->assertSee('<source src="'.Storage::disk('public')->url('settings/backgrounds/videos/hero.webm').'"', false)
+        ->assertDontSee('data-src=', false)
         ->assertSee('type="video/webm"', false)
         ->assertSee('poster="'.Storage::disk('public')->url('settings/backgrounds/poster.webp').'"', false)
+        ->assertSee('<img src="'.Storage::disk('public')->url('settings/backgrounds/poster.webp').'"', false)
+        ->assertSee('<link rel="preload" as="image" href="'.Storage::disk('public')->url('settings/backgrounds/poster.webp').'" fetchpriority="high">', false)
         ->assertSee('absolute inset-0 bg-black/50 pointer-events-none', false);
+});
+
+test('hero background mobile video renders responsive source and cleans up replaced file', function (): void {
+    config()->set('haseera.admin_google_emails', 'admin@example.com');
+    $this->actingAs(User::factory()->create(['email' => 'admin@example.com']));
+
+    Storage::fake('public');
+    Storage::disk('public')->put('settings/backgrounds/videos/mobile/old-mobile.mp4', 'old-mobile');
+    Storage::disk('public')->put('settings/backgrounds/videos/mobile/new-mobile.mp4', 'new-mobile');
+
+    SiteSetting::instance()->update([
+        'site_name' => 'Haseera',
+        'background_video' => 'settings/backgrounds/videos/hero.mp4',
+        'background_video_mobile' => 'settings/backgrounds/videos/mobile/old-mobile.mp4',
+    ]);
+
+    $this->get('/')
+        ->assertSuccessful()
+        ->assertSee('data-desktop-src="'.Storage::disk('public')->url('settings/backgrounds/videos/hero.mp4').'"', false)
+        ->assertSee('data-mobile-src="'.Storage::disk('public')->url('settings/backgrounds/videos/mobile/old-mobile.mp4').'"', false)
+        ->assertDontSee('<source media=', false)
+        ->assertSee('min-h-[85dvh]', false);
+
+    Livewire::test(ManageSiteSettings::class)
+        ->fillForm([
+            'background_video_mobile' => ['settings/backgrounds/videos/mobile/new-mobile.mp4'],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    Storage::disk('public')->assertMissing('settings/backgrounds/videos/mobile/old-mobile.mp4');
+    Storage::disk('public')->assertExists('settings/backgrounds/videos/mobile/new-mobile.mp4');
+    expect(SiteSetting::instance()->fresh()->background_video_mobile)->toBe('settings/backgrounds/videos/mobile/new-mobile.mp4');
 });
 
 test('standalone pages do not render hero background video', function (string $url): void {

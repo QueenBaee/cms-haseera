@@ -68,4 +68,86 @@ window.statCounter = function (finalValue, delay = 0) {
     };
 };
 
+function initHeroVideo() {
+    const video = document.querySelector('[data-hero-video]');
+    if (!video || video.dataset.videoState === 'skipped' || video.dataset.videoState === 'error') {
+        return;
+    }
+
+    const hideVideoFallback = (state) => {
+        video.classList.add('opacity-0');
+        video.dataset.videoState = state;
+    };
+
+    const markPlaying = () => {
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+            video.classList.remove('opacity-0');
+            video.dataset.videoState = 'playing';
+        }
+    };
+
+    if (video.error || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+        hideVideoFallback('error');
+        return;
+    }
+
+    video.addEventListener('error', () => hideVideoFallback('error'), true);
+    video.addEventListener('playing', markPlaying);
+
+    const desktopSrc = video.dataset.desktopSrc;
+    const mobileSrc = video.dataset.mobileSrc;
+    const mobileQuery = window.matchMedia('(max-width: 767px)');
+
+    const syncSourceForViewport = () => {
+        if (!mobileSrc) {
+            return false;
+        }
+
+        const useMobile = mobileQuery.matches;
+        const targetSrc = useMobile ? mobileSrc : desktopSrc;
+        const targetType = useMobile ? video.dataset.mobileType : video.dataset.desktopType;
+
+        if (!targetSrc || video.dataset.activeSrc === targetSrc) {
+            return false;
+        }
+
+        video.querySelectorAll('source').forEach((s) => s.remove());
+        const source = document.createElement('source');
+        source.src = targetSrc;
+        if (targetType) {
+            source.type = targetType;
+        }
+        video.appendChild(source);
+        video.dataset.activeSrc = targetSrc;
+        video.load();
+
+        return true;
+    };
+
+    const ensurePlaying = () => {
+        if (!video.paused && video.readyState >= 2) {
+            markPlaying();
+            return;
+        }
+
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => hideVideoFallback('autoplay-blocked'));
+        }
+    };
+
+    syncSourceForViewport();
+    ensurePlaying();
+
+    if (mobileSrc) {
+        mobileQuery.addEventListener('change', () => {
+            if (syncSourceForViewport()) {
+                ensurePlaying();
+            }
+        });
+    }
+}
+
+initHeroVideo();
+
 Alpine.start();

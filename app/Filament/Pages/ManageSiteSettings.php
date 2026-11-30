@@ -96,26 +96,18 @@ class ManageSiteSettings extends Page implements HasForms
                                 ->placeholder('https://drive.google.com/file/d/VIDEO_ID/view')
                                 ->helperText('Opsional. Dipakai sebelum video upload lokal.')
                                 ->rules([new GoogleDriveVideoUrl]),
-                            FileUpload::make('background_video')
-                                ->label('Background Video (Upload Lokal)')
-                                ->disk('public')
-                                ->directory('settings/backgrounds/videos')
-                                ->visibility('public')
-                                ->acceptedFileTypes([
-                                    'video/mp4',
-                                    'video/webm',
-                                    'video/quicktime',
-                                    'video/x-m4v',
-                                    'video/*',
-                                    'application/mp4',
-                                ])
-                                ->maxSize(512000)
-                                ->helperText('Opsional. Maksimal ukuran file: 500 MB. Format: MP4, WebM, MOV, atau M4V.')
-                                ->validationMessages([
-                                    'mimetypes' => 'Format berkas harus berupa video yang valid (MP4, WebM, QuickTime).',
-                                ])
-                                ->preventFilePathTampering(allowFilePathUsing: fn (?string $file): bool => filled($file) && (str_starts_with($file, 'settings/backgrounds/videos/') || $file === SiteSetting::instance()->background_video))
-                                ->columnSpanFull(),
+                            $this->makeBackgroundVideoUpload(
+                                field: 'background_video',
+                                label: 'Background Video (Upload Lokal)',
+                                directory: 'settings/backgrounds/videos',
+                                helperText: 'Opsional. Maksimal ukuran file: 500 MB. Format: MP4 (disarankan H.264 + faststart), WebM, MOV, atau M4V.',
+                            ),
+                            $this->makeBackgroundVideoUpload(
+                                field: 'background_video_mobile',
+                                label: 'Background Video Mobile (Opsional)',
+                                directory: 'settings/backgrounds/videos/mobile',
+                                helperText: 'Opsional. Video ringan khusus layar < 768px (disarankan MP4 H.264 + faststart atau WebM). Jika kosong, video utama dipakai secara proporsional.',
+                            ),
                         ])->columns(2),
 
                         Tab::make('Perusahaan')->schema([
@@ -185,6 +177,7 @@ class ManageSiteSettings extends Page implements HasForms
         $previousMedia = [
             'background_image' => $settings->background_image,
             'background_video' => $settings->background_video,
+            'background_video_mobile' => $settings->background_video_mobile,
         ];
         $data = $this->form->getState();
         $settings->update($data);
@@ -192,6 +185,7 @@ class ManageSiteSettings extends Page implements HasForms
         foreach ([
             'background_image' => 'settings/backgrounds/',
             'background_video' => 'settings/backgrounds/videos/',
+            'background_video_mobile' => 'settings/backgrounds/videos/mobile/',
         ] as $field => $prefix) {
             $previous = $previousMedia[$field];
             $current = $settings->{$field};
@@ -202,5 +196,31 @@ class ManageSiteSettings extends Page implements HasForms
         }
 
         Notification::make()->title('Pengaturan situs berhasil disimpan.')->success()->send();
+    }
+
+    private function makeBackgroundVideoUpload(string $field, string $label, string $directory, string $helperText): FileUpload
+    {
+        $prefix = rtrim($directory, '/').'/';
+
+        return FileUpload::make($field)
+            ->label($label)
+            ->disk('public')
+            ->directory($directory)
+            ->visibility('public')
+            ->acceptedFileTypes([
+                'video/mp4',
+                'video/webm',
+                'video/quicktime',
+                'video/x-m4v',
+                'video/*',
+                'application/mp4',
+            ])
+            ->maxSize(512000)
+            ->helperText($helperText)
+            ->validationMessages([
+                'mimetypes' => 'Format berkas harus berupa video yang valid (MP4, WebM, QuickTime).',
+            ])
+            ->preventFilePathTampering(allowFilePathUsing: fn (?string $file): bool => filled($file) && (str_starts_with($file, $prefix) || $file === SiteSetting::instance()->{$field}))
+            ->columnSpanFull();
     }
 }

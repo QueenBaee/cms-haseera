@@ -14,7 +14,7 @@ class SiteSetting extends Model
 
     protected $fillable = [
         'site_name', 'site_tagline', 'logo', 'logo_dark', 'favicon',
-        'background_image', 'background_video', 'background_youtube_url', 'background_gdrive_url',
+        'background_image', 'background_video', 'background_video_mobile', 'background_youtube_url', 'background_gdrive_url',
         'button_color',
         'company_description', 'phone', 'whatsapp', 'email', 'address', 'google_maps_url',
         'instagram_url', 'facebook_url', 'youtube_url', 'linkedin_url', 'tiktok_url',

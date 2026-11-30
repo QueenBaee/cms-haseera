@@ -34,6 +34,10 @@
     <link rel="icon" href="{{ asset('storage/' . $settings->logo) }}">
     @endif
 
+    @if(filled($settings?->background_image))
+    <link rel="preload" as="image" href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($settings->background_image) }}" fetchpriority="high">
+    @endif
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body

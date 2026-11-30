@@ -2,17 +2,31 @@
     $heroYoutubeEmbed = $settings?->background_youtube_embed_url;
     $heroGdriveEmbed = $settings?->background_gdrive_embed_url;
     $heroVideoFile = filled($settings?->background_video) ? $settings->background_video : null;
+    $heroMobileVideoFile = filled($settings?->background_video_mobile) ? $settings->background_video_mobile : null;
+    $heroPrimaryVideoFile = $heroVideoFile ?? $heroMobileVideoFile;
+    $hasDedicatedMobileVideo = filled($heroMobileVideoFile);
     $heroBackgroundImage = filled($settings?->background_image) ? $settings->background_image : null;
-    $hasHeroVideo = filled($heroYoutubeEmbed) || filled($heroGdriveEmbed) || filled($heroVideoFile);
+    $hasHeroVideo = filled($heroYoutubeEmbed) || filled($heroGdriveEmbed) || filled($heroPrimaryVideoFile);
     $hasHeroBackgroundMedia = $hasHeroVideo || filled($heroBackgroundImage);
     $heroPosterUrl = $heroBackgroundImage
         ? \Illuminate\Support\Facades\Storage::disk('public')->url($heroBackgroundImage)
+        : null;
+    $resolveVideoMime = static fn (string $path): string => match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+        'webm' => 'video/webm',
+        'mov' => 'video/quicktime',
+        default => 'video/mp4',
+    };
+    $heroPrimaryVideoUrl = $heroPrimaryVideoFile
+        ? \Illuminate\Support\Facades\Storage::disk('public')->url($heroPrimaryVideoFile)
+        : null;
+    $heroMobileVideoUrl = $heroMobileVideoFile
+        ? \Illuminate\Support\Facades\Storage::disk('public')->url($heroMobileVideoFile)
         : null;
 @endphp
 
 <section id="hero"
          aria-label="{{ $settings?->site_name ?? 'Hero' }}"
-         class="relative flex flex-col overflow-clip pt-16 bg-[#111111] bg-cover bg-center bg-no-repeat {{ $hasHeroVideo ? 'lg:pt-0 lg:min-h-screen lg:min-h-dvh' : 'justify-end min-h-[65svh] sm:min-h-[75svh] lg:min-h-screen lg:min-h-dvh' }}"
+         class="relative flex flex-col overflow-clip pt-16 bg-gradient-to-b from-[#111111] via-[#111111] to-[#08000d] bg-cover bg-center bg-no-repeat {{ $hasHeroVideo ? ($hasDedicatedMobileVideo && ! $heroYoutubeEmbed && ! $heroGdriveEmbed ? 'min-h-[85svh] min-h-[85dvh] pt-0 md:min-h-0 md:pt-16 lg:pt-0 lg:min-h-screen lg:min-h-dvh' : 'lg:pt-0 lg:min-h-screen lg:min-h-dvh') : 'justify-end min-h-[65svh] sm:min-h-[75svh] lg:min-h-screen lg:min-h-dvh' }}"
          @if($heroPosterUrl)
          style="background-image: url('{{ $heroPosterUrl }}');"
          @endif>
@@ -24,7 +38,7 @@
                 class="block absolute inset-0 w-full h-full lg:top-1/2 lg:left-1/2 lg:inset-auto lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-[max(100%,177.78dvh)] lg:h-[max(100%,56.25dvw)] border-0 pointer-events-none"
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowfullscreen></iframe>
-        <div class="lg:hidden absolute inset-x-0 bottom-0 h-14 sm:h-20 bg-gradient-to-t from-[#111111] via-[#111111]/55 to-transparent pointer-events-none"></div>
+        <div class="lg:hidden absolute inset-x-0 bottom-0 h-16 sm:h-24 bg-gradient-to-t from-[#0d0517] via-[#0d0517]/60 to-transparent pointer-events-none"></div>
     </div>
     @elseif($heroGdriveEmbed)
     <div class="relative z-10 w-full aspect-video overflow-clip lg:absolute lg:inset-0 lg:z-0 lg:aspect-auto lg:h-full pointer-events-none" aria-hidden="true">
@@ -33,21 +47,94 @@
                 class="block absolute inset-0 w-full h-full lg:top-1/2 lg:left-1/2 lg:inset-auto lg:-translate-x-1/2 lg:-translate-y-1/2 lg:w-[max(100%,177.78dvh)] lg:h-[max(100%,56.25dvw)] border-0 pointer-events-none"
                 allow="autoplay; fullscreen"
                 allowfullscreen></iframe>
-        <div class="lg:hidden absolute inset-x-0 bottom-0 h-14 sm:h-20 bg-gradient-to-t from-[#111111] via-[#111111]/55 to-transparent pointer-events-none"></div>
+        <div class="lg:hidden absolute inset-x-0 bottom-0 h-16 sm:h-24 bg-gradient-to-t from-[#0d0517] via-[#0d0517]/60 to-transparent pointer-events-none"></div>
     </div>
-    @elseif($heroVideoFile)
-    <div class="relative z-10 w-full aspect-video overflow-clip lg:absolute lg:inset-0 lg:z-0 lg:aspect-auto lg:h-full pointer-events-none" aria-hidden="true">
+    @elseif($heroPrimaryVideoFile)
+    <div class="{{ $hasDedicatedMobileVideo ? 'absolute inset-0 z-0 h-full md:relative md:z-10 md:w-full md:aspect-video md:h-auto lg:absolute lg:inset-0 lg:z-0 lg:aspect-auto lg:h-full' : 'relative z-10 w-full aspect-video lg:absolute lg:inset-0 lg:z-0 lg:aspect-auto lg:h-full' }} overflow-clip pointer-events-none" aria-hidden="true">
+        @if($heroPosterUrl)
+        <img src="{{ $heroPosterUrl }}"
+             alt=""
+             aria-hidden="true"
+             decoding="async"
+             fetchpriority="high"
+             class="absolute inset-0 z-0 block w-full h-full pointer-events-none {{ $hasDedicatedMobileVideo ? 'object-cover object-center md:object-contain lg:object-cover lg:object-center' : 'object-contain lg:object-cover lg:object-center' }}">
+        @endif
         <video autoplay muted loop playsinline
-               class="block w-full h-full object-contain lg:object-cover lg:object-center"
+               preload="auto"
+               width="1920"
+               height="1080"
+               disablepictureinpicture
+               disableremoteplayback
+               aria-hidden="true"
+               data-hero-video
+               data-desktop-src="{{ $heroPrimaryVideoUrl }}"
+               data-desktop-type="{{ $resolveVideoMime($heroPrimaryVideoFile) }}"
+               @if($heroMobileVideoUrl)
+               data-mobile-src="{{ $heroMobileVideoUrl }}"
+               data-mobile-type="{{ $resolveVideoMime($heroMobileVideoFile) }}"
+               @endif
+               class="relative z-[1] block w-full h-full transition-opacity duration-300 {{ $hasDedicatedMobileVideo ? 'object-cover object-center md:object-contain lg:object-cover lg:object-center' : 'object-contain lg:object-cover lg:object-center' }}"
                @if($heroPosterUrl) poster="{{ $heroPosterUrl }}" @endif>
-            <source src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($heroVideoFile) }}"
-                    type="{{ match (strtolower(pathinfo($heroVideoFile, PATHINFO_EXTENSION))) {
-                        'webm' => 'video/webm',
-                        'mov' => 'video/quicktime',
-                        default => 'video/mp4',
-                    } }}">
+            @if(! $heroMobileVideoUrl)
+            <source src="{{ $heroPrimaryVideoUrl }}"
+                    type="{{ $resolveVideoMime($heroPrimaryVideoFile) }}">
+            @endif
         </video>
-        <div class="lg:hidden absolute inset-x-0 bottom-0 h-14 sm:h-20 bg-gradient-to-t from-[#111111] via-[#111111]/55 to-transparent pointer-events-none"></div>
+        @if($heroMobileVideoUrl)
+        <noscript>
+            <video autoplay muted loop playsinline
+                   preload="auto"
+                   width="1920"
+                   height="1080"
+                   aria-hidden="true"
+                   class="relative z-[1] block w-full h-full object-cover object-center md:object-contain lg:object-cover lg:object-center"
+                   @if($heroPosterUrl) poster="{{ $heroPosterUrl }}" @endif>
+                <source src="{{ $heroPrimaryVideoUrl }}"
+                        type="{{ $resolveVideoMime($heroPrimaryVideoFile) }}">
+            </video>
+        </noscript>
+        @endif
+        <script>
+            (() => {
+                const video = document.currentScript?.parentElement?.querySelector('[data-hero-video]');
+                if (!video) return;
+                const onError = () => {
+                    video.classList.add('opacity-0');
+                    video.dataset.videoState = 'error';
+                };
+                video.addEventListener('error', onError, true);
+                const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const saveData = navigator.connection?.saveData === true;
+                if (reducedMotion || saveData) {
+                    video.pause();
+                    video.preload = 'none';
+                    video.querySelectorAll('source').forEach((s) => s.removeAttribute('src'));
+                    video.removeAttribute('src');
+                    video.load();
+                    video.classList.add('opacity-0');
+                    video.dataset.videoState = 'skipped';
+                    return;
+                }
+                const desktopSrc = video.dataset.desktopSrc;
+                const mobileSrc = video.dataset.mobileSrc;
+                if (!mobileSrc) {
+                    video.dataset.activeSrc = desktopSrc || '';
+                    return;
+                }
+                const isMobile = window.matchMedia('(max-width: 767px)').matches;
+                const targetSrc = isMobile ? mobileSrc : desktopSrc;
+                const targetType = isMobile ? video.dataset.mobileType : video.dataset.desktopType;
+                if (targetSrc && video.dataset.activeSrc !== targetSrc) {
+                    const source = document.createElement('source');
+                    source.src = targetSrc;
+                    if (targetType) source.type = targetType;
+                    video.appendChild(source);
+                    video.dataset.activeSrc = targetSrc;
+                    video.load();
+                }
+            })();
+        </script>
+        <div class="{{ $hasDedicatedMobileVideo ? 'hidden md:block lg:hidden' : 'lg:hidden' }} absolute inset-x-0 bottom-0 z-[2] h-16 sm:h-24 bg-gradient-to-t from-[#0d0517] via-[#0d0517]/60 to-transparent pointer-events-none"></div>
     </div>
     @endif
 
@@ -56,7 +143,7 @@
     @endif
 
     @if($hasHeroVideo)
-    <div class="hidden lg:block absolute inset-x-0 bottom-0 z-[2] h-44 bg-gradient-to-t from-[#111111]/90 via-[#111111]/45 to-transparent pointer-events-none" aria-hidden="true"></div>
+    <div class="{{ $hasDedicatedMobileVideo ? 'block md:hidden lg:block' : 'hidden lg:block' }} absolute inset-x-0 bottom-0 z-[2] h-44 bg-gradient-to-t from-[#08000d]/95 via-[#08000d]/50 to-transparent pointer-events-none" aria-hidden="true"></div>
     @endif
 
     {{-- Purple radial glow background --}}
@@ -64,8 +151,8 @@
         <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[600px] rounded-full opacity-20"
              style="background: radial-gradient(ellipse at center, #7C3AED 0%, #4C1D95 40%, transparent 70%);">
         </div>
-        <div class="lg:hidden absolute bottom-0 left-1/2 -translate-x-1/2 w-[560px] h-[320px] rounded-full opacity-25"
-             style="background: radial-gradient(ellipse at center, #7C3AED 0%, #4C1D95 45%, transparent 75%);">
+        <div class="lg:hidden absolute bottom-0 left-1/2 -translate-x-1/2 w-[640px] h-[360px] rounded-full opacity-30"
+             style="background: radial-gradient(ellipse at center, rgba(152, 0, 239, 0.5) 0%, rgba(76, 29, 149, 0.25) 48%, transparent 76%);">
         </div>
         <div class="absolute top-0 right-0 w-96 h-96 rounded-full opacity-10"
              style="background: radial-gradient(ellipse at center, #8B5CF6 0%, transparent 70%);">
@@ -77,7 +164,7 @@
          style="background-image: linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px); background-size: 60px 60px;">
     </div>
 
-    <div class="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-2 pb-8 sm:pt-3 sm:pb-10 lg:mt-auto lg:pt-0 lg:pb-10 xl:pb-12 text-center">
+    <div class="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 {{ $hasDedicatedMobileVideo ? 'mt-auto pt-0 pb-8 sm:pb-10 md:mt-0 md:pt-3 md:pb-8' : 'pt-3 pb-8 sm:pt-4 sm:pb-10' }} lg:mt-auto lg:pt-0 lg:pb-10 xl:pb-12 text-center">
 
         {{-- CTA Buttons --}}
         <div class="flex w-full flex-col sm:flex-row items-center justify-center gap-4">
