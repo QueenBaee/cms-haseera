@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Support\VideoEmbed;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 class SiteSetting extends Model
@@ -11,7 +13,9 @@ class SiteSetting extends Model
     protected $table = 'site_settings';
 
     protected $fillable = [
-        'site_name', 'site_tagline', 'logo', 'logo_dark', 'favicon', 'background_image', 'button_color',
+        'site_name', 'site_tagline', 'logo', 'logo_dark', 'favicon',
+        'background_image', 'background_video', 'background_youtube_url', 'background_gdrive_url',
+        'button_color',
         'company_description', 'phone', 'whatsapp', 'email', 'address', 'google_maps_url',
         'instagram_url', 'facebook_url', 'youtube_url', 'linkedin_url', 'tiktok_url',
         'footer_text',
@@ -73,5 +77,15 @@ class SiteSetting extends Model
         }
 
         return null;
+    }
+
+    protected function backgroundYoutubeEmbedUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => VideoEmbed::youtubeEmbedUrl($this->background_youtube_url));
+    }
+
+    protected function backgroundGdriveEmbedUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => VideoEmbed::gdriveEmbedUrl($this->background_gdrive_url));
     }
 }

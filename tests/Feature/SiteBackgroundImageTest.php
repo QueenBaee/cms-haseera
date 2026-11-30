@@ -96,3 +96,139 @@ test('saving settings with existing background image does not fail tampering val
     expect(SiteSetting::instance()->fresh()->seo_title)->toBe('Updated SEO Title')
         ->and(strlen(SiteSetting::instance()->fresh()->seo_keywords))->toBeGreaterThan(500);
 });
+
+test('site settings form exposes hero background video upload and URL fields', function (): void {
+    config()->set('haseera.admin_google_emails', 'admin@example.com');
+    $this->actingAs(User::factory()->create(['email' => 'admin@example.com']));
+
+    Livewire::test(ManageSiteSettings::class)
+        ->assertSchemaComponentExists(
+            'background_video',
+            checkComponentUsing: fn (FileUpload $component): bool => $component->getMaxSize() === 512000
+                && $component->shouldPreventFilePathTampering(),
+        )
+        ->assertSchemaComponentExists('background_youtube_url')
+        ->assertSchemaComponentExists('background_gdrive_url');
+});
+
+test('hero background video priority renders youtube over gdrive, local video, and image', function (): void {
+    Storage::fake('public');
+
+    SiteSetting::instance()->update([
+        'background_image' => 'settings/backgrounds/poster.webp',
+        'background_video' => 'settings/backgrounds/videos/hero.mp4',
+        'background_gdrive_url' => 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQRstuVWxyz/view',
+        'background_youtube_url' => 'https://youtu.be/dQw4w9WgXcQ',
+    ]);
+
+    $this->get('/')
+        ->assertSuccessful()
+        ->assertSee('https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&amp;mute=1&amp;controls=0&amp;loop=1&amp;playlist=dQw4w9WgXcQ&amp;playsinline=1', false)
+        ->assertSee('absolute inset-0 bg-black/50 pointer-events-none', false)
+        ->assertDontSee('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQRstuVWxyz/preview', false)
+        ->assertDontSee('<video autoplay muted loop playsinline', false);
+});
+
+test('hero background gdrive video renders when youtube is empty', function (): void {
+    Storage::fake('public');
+
+    SiteSetting::instance()->update([
+        'background_image' => 'settings/backgrounds/poster.webp',
+        'background_video' => 'settings/backgrounds/videos/hero.mp4',
+        'background_gdrive_url' => 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQRstuVWxyz/view',
+        'background_youtube_url' => null,
+    ]);
+
+    $this->get('/')
+        ->assertSuccessful()
+        ->assertSee('<iframe src="https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQRstuVWxyz/preview"', false)
+        ->assertSee('absolute inset-0 bg-black/50 pointer-events-none', false)
+        ->assertDontSee('<video autoplay muted loop playsinline', false);
+});
+
+test('hero background local video renders with poster fallback when url embeds are absent', function (): void {
+    Storage::fake('public');
+
+    SiteSetting::instance()->update([
+        'background_image' => 'settings/backgrounds/poster.webp',
+        'background_video' => 'settings/backgrounds/videos/hero.webm',
+        'background_gdrive_url' => null,
+        'background_youtube_url' => null,
+    ]);
+
+    $this->get('/')
+        ->assertSuccessful()
+        ->assertSee('<video autoplay muted loop playsinline', false)
+        ->assertSee(Storage::disk('public')->url('settings/backgrounds/videos/hero.webm'), false)
+        ->assertSee('type="video/webm"', false)
+        ->assertSee('poster="'.Storage::disk('public')->url('settings/backgrounds/poster.webp').'"', false)
+        ->assertSee('absolute inset-0 bg-black/50 pointer-events-none', false);
+});
+
+test('standalone pages do not render hero background video', function (string $url): void {
+    Storage::fake('public');
+
+    SiteSetting::instance()->update([
+        'background_video' => 'settings/backgrounds/videos/hero.mp4',
+        'background_youtube_url' => 'https://youtu.be/dQw4w9WgXcQ',
+        'background_gdrive_url' => 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQRstuVWxyz/view',
+    ]);
+
+    $this->get($url)
+        ->assertSuccessful()
+        ->assertDontSee('settings/backgrounds/videos/hero.mp4', false)
+        ->assertDontSee('dQw4w9WgXcQ', false)
+        ->assertDontSee('1AbCdEfGhIjKlMnOpQRstuVWxyz', false);
+})->with(['/portfolio', '/kontak']);
+
+test('replacing hero background video deletes the previous uploaded video file', function (): void {
+    config()->set('haseera.admin_google_emails', 'admin@example.com');
+    $this->actingAs(User::factory()->create(['email' => 'admin@example.com']));
+
+    Storage::fake('public');
+    Storage::disk('public')->put('settings/backgrounds/videos/old-hero.mp4', 'old-video');
+    Storage::disk('public')->put('settings/backgrounds/videos/new-hero.mp4', 'new-video');
+
+    SiteSetting::instance()->update([
+        'site_name' => 'Haseera',
+        'background_video' => 'settings/backgrounds/videos/old-hero.mp4',
+    ]);
+
+    Livewire::test(ManageSiteSettings::class)
+        ->fillForm([
+            'background_video' => ['settings/backgrounds/videos/new-hero.mp4'],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    Storage::disk('public')->assertMissing('settings/backgrounds/videos/old-hero.mp4');
+    Storage::disk('public')->assertExists('settings/backgrounds/videos/new-hero.mp4');
+    expect(SiteSetting::instance()->fresh()->background_video)->toBe('settings/backgrounds/videos/new-hero.mp4');
+});
+
+test('hero section omits overlay heading and description while preserving both CTAs', function (): void {
+    Storage::fake('public');
+
+    SiteSetting::instance()->update([
+        'background_video' => 'settings/backgrounds/videos/hero.mp4',
+        'hero_badge' => 'Creative Digital Agency',
+        'hero_title' => "Motion\nDigital & Visual Production\nCreative Design",
+        'hero_description' => 'Kami menghadirkan pengalaman visual yang memukau dan solusi digital yang mendorong pertumbuhan bisnis Anda ke level berikutnya.',
+        'hero_primary_button_text' => 'Mulai Proyek',
+        'hero_primary_button_url' => '#contact',
+        'hero_secondary_button_text' => 'Lihat Portofolio',
+        'hero_secondary_button_url' => '#portfolio',
+    ]);
+
+    $this->get('/')
+        ->assertSuccessful()
+        ->assertDontSee('Creative Digital Agency', false)
+        ->assertDontSee('Digital &amp; Visual Production', false)
+        ->assertDontSee('Kami menghadirkan pengalaman visual yang memukau', false)
+        ->assertSee('Mulai Proyek', false)
+        ->assertSee('href="#contact"', false)
+        ->assertSee('Lihat Portofolio', false)
+        ->assertSee('href="#portfolio"', false)
+        ->assertSee('aspect-video', false)
+        ->assertSee('lg:mt-auto', false);
+});

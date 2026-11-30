@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Models\SiteSetting;
+use App\Rules\GoogleDriveVideoUrl;
+use App\Rules\YouTubeVideoUrl;
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -70,14 +72,49 @@ class ManageSiteSettings extends Page implements HasForms
                             FileUpload::make('logo_dark')->label('Logo Dark Mode')->image()->directory('site')->disk('public'),
                             FileUpload::make('favicon')->label('Favicon')->image()->directory('site')->disk('public'),
                             FileUpload::make('background_image')
-                                ->label('Background Image')
+                                ->label('Background Image / Poster Video Hero')
                                 ->image()
                                 ->disk('public')
                                 ->directory('settings/backgrounds')
                                 ->visibility('public')
                                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                                 ->maxSize(51200)
+                                ->helperText('Opsional. Dipakai sebagai gambar latar hero jika tidak ada video, dan sebagai poster/fallback saat video dimuat.')
                                 ->preventFilePathTampering(allowFilePathUsing: fn (?string $file): bool => filled($file) && (str_starts_with($file, 'settings/backgrounds/') || $file === SiteSetting::instance()->background_image))
+                                ->columnSpanFull(),
+                            TextInput::make('background_youtube_url')
+                                ->label('Background YouTube Video URL')
+                                ->url()
+                                ->nullable()
+                                ->placeholder('https://www.youtube.com/watch?v=VIDEO_ID')
+                                ->helperText('Opsional. Prioritas tertinggi untuk background video hero (lebih diprioritaskan dari Google Drive dan video upload lokal).')
+                                ->rules([new YouTubeVideoUrl]),
+                            TextInput::make('background_gdrive_url')
+                                ->label('Background Google Drive Video URL')
+                                ->url()
+                                ->nullable()
+                                ->placeholder('https://drive.google.com/file/d/VIDEO_ID/view')
+                                ->helperText('Opsional. Dipakai sebelum video upload lokal.')
+                                ->rules([new GoogleDriveVideoUrl]),
+                            FileUpload::make('background_video')
+                                ->label('Background Video (Upload Lokal)')
+                                ->disk('public')
+                                ->directory('settings/backgrounds/videos')
+                                ->visibility('public')
+                                ->acceptedFileTypes([
+                                    'video/mp4',
+                                    'video/webm',
+                                    'video/quicktime',
+                                    'video/x-m4v',
+                                    'video/*',
+                                    'application/mp4',
+                                ])
+                                ->maxSize(512000)
+                                ->helperText('Opsional. Maksimal ukuran file: 500 MB. Format: MP4, WebM, MOV, atau M4V.')
+                                ->validationMessages([
+                                    'mimetypes' => 'Format berkas harus berupa video yang valid (MP4, WebM, QuickTime).',
+                                ])
+                                ->preventFilePathTampering(allowFilePathUsing: fn (?string $file): bool => filled($file) && (str_starts_with($file, 'settings/backgrounds/videos/') || $file === SiteSetting::instance()->background_video))
                                 ->columnSpanFull(),
                         ])->columns(2),
 
@@ -145,16 +182,23 @@ class ManageSiteSettings extends Page implements HasForms
     public function save(): void
     {
         $settings = SiteSetting::instance();
-        $previousBackgroundImage = $settings->background_image;
+        $previousMedia = [
+            'background_image' => $settings->background_image,
+            'background_video' => $settings->background_video,
+        ];
         $data = $this->form->getState();
         $settings->update($data);
 
-        if (
-            filled($previousBackgroundImage)
-            && $previousBackgroundImage !== $settings->background_image
-            && str_starts_with($previousBackgroundImage, 'settings/backgrounds/')
-        ) {
-            Storage::disk('public')->delete($previousBackgroundImage);
+        foreach ([
+            'background_image' => 'settings/backgrounds/',
+            'background_video' => 'settings/backgrounds/videos/',
+        ] as $field => $prefix) {
+            $previous = $previousMedia[$field];
+            $current = $settings->{$field};
+
+            if (filled($previous) && $previous !== $current && str_starts_with($previous, $prefix)) {
+                Storage::disk('public')->delete($previous);
+            }
         }
 
         Notification::make()->title('Pengaturan situs berhasil disimpan.')->success()->send();
